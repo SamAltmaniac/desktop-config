@@ -1,8 +1,8 @@
 # desktop-config
 
-An XMonad desktop for NixOS, in the [LaserWave](https://github.com/Jaredk3nt/laserwave) colour scheme with Iosevka Nerd Font: Xmobar, Rofi, Ghostty, Firefox, Brave, Thunar, VLC, Zathura (MuPDF PDF backend, the default PDF viewer), Emacs, Neovim, Zed (command `zeditor`), the Yazi file manager (run `y` in fish; it leaves you in the directory you quit in), and fish as the login shell.
+An XMonad desktop for NixOS, in the [LaserWave](https://github.com/Jaredk3nt/laserwave) colour scheme with Iosevka Nerd Font: Xmobar, Rofi, Ghostty, Firefox, Brave, Thunar, VLC, Zathura (MuPDF PDF backend, the default PDF viewer), Emacs, Neovim, Zed (command `zeditor`), the Yazi file manager (run `y` in fish; it leaves you in the directory you quit in), and fish as the login shell. It also installs coding-agent CLIs (goose and crush).
 
-It is one NixOS module. [llama-box](https://github.com/SamAltmaniac/llama-box) uses it for `llama` and the laptop; its history up to the split is kept here.
+It is imported as one NixOS module. [llama-box](https://github.com/SamAltmaniac/llama-box) uses it for `llama` and the laptop; its history up to the split is kept here.
 
 ## Use it
 
@@ -24,6 +24,7 @@ desktop.user = "eric";
 | `desktop.remoteLlm` | `null` | `{ name, url }` of another host's llama-server to show instead |
 | `desktop.sataDrives` | `[ ]` | `{ name, id }` per drive, for the storage section |
 | `desktop.weather` | `null` | Bureau of Meteorology station, area and feeds |
+| `desktop.agents` | `[ "goose-cli" "crush" ]` | coding-agent CLIs to install, see [Coding agents](#coding-agents) |
 
 The GPU section appears by itself where the NVIDIA driver is in use. In llama-box these values come from its `settings.nix` files.
 
@@ -48,6 +49,7 @@ sudo nixos-rebuild test --flake .#llama --override-input desktop-config path:$HO
 |---|---|
 | `xmonad.hs` | window manager; NixOS compiles it at build time, so there's no `~/.xmonad` |
 | `default.nix` | the options, packages, fonts, the generated Xmobar config and its status scripts, and the links into `~/.config` |
+| `agents.nix` | the coding-agent CLIs and numtide's binary cache |
 | `xmobar-weather.py` | the weather section |
 | `ghostty.conf` | terminal (`~/.config/ghostty/config`) |
 | `rofi.rasi` | launcher (`~/.config/rofi/config.rasi`) |
@@ -82,6 +84,24 @@ The bar shows workspaces, layout and window title on the left. On the right it s
 Storage link health reads like `chipset 8.0 GT/s x4  sata ● ● ● ●` and refreshes every minute. The first part is the CPU-to-chipset PCIe link that carries all four SATA ports; it turns red if it is not at 8 GT/s (Gen3), for example after a BIOS reset undoes the forced Gen3 setting, which cuts the model array to about a third of its speed. Then there is one dot per SATA drive, in the order of `desktop.sataDrives` (840, 850, 860, 870), found by model in `/dev/disk/by-id` so the order never depends on `sdX` letters. A mint ● is a drive linked at 6.0 Gbps and in sync in the md array. A red ● is a drive that is there but on a slower link or not in an assembled array, and a red ○ is a drive that isn't detected. Any drive that isn't mint is also named after the dots with the reason: `840 3.0G` (slow link), `840 down` (link down), `840 raid` (not in the array) or `840 off` (missing). For example, `sata ● ○ ● ●  850 off`.
 
 Weather reads like `󰖕 21° 12/27 󰖗 0.4mm 30%  ⚠ Severe Thunderstorm +1`: today's forecast icon, the latest temperature at Canberra Airport, today's forecast min/max, rain since 9 am, today's chance of rain, then any current ACT warnings in red (the first one named, `+N` for the rest). Clicking it opens BOM's Canberra forecast page. It comes from the Bureau of Meteorology's anonymous FTP feeds (observations IDN60920, précis forecasts IDN11060, ACT warnings IDZ00061), not BOM's JSON app API, which started refusing scripts in December 2026. The bar checks every minute, but each file is only downloaded when the cached copy is older than 10 minutes (observations, warnings) or an hour (forecast), and a failed download waits 5 minutes before retrying. Offline it keeps showing the last data, greyed with a `?` after two hours, or `wx offline` if it has never downloaded anything. The cache is in `~/.cache/xmobar-weather/`. Station, forecast area and feeds are in `desktop.weather`; set it to `null` to hide the weather.
+
+## Coding agents
+
+`desktop.agents` lists the agent CLIs to install from [numtide/llm-agents.nix](https://numtide.github.io/llm-agents.nix/), by the package names on that page. The default is `goose-cli` (command `goose`) and `crush`. To add one everywhere, add its name to the default in `agents.nix`; setting `desktop.agents` on a host replaces the list there.
+
+They come prebuilt from numtide's binary cache, which `agents.nix` adds to `nix.settings`. That only takes effect after a switch, so on a machine that has never used the cache, pass it by hand the first time, or goose (Rust) compiles locally:
+
+```fish
+sudo nixos-rebuild switch --flake .#llama \
+  --option extra-substituters https://cache.numtide.com \
+  --option extra-trusted-public-keys niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
+```
+
+Update the agents, without touching the desktop, from the llama-box checkout:
+
+```fish
+nix flake update desktop-config/llm-agents
+```
 
 ## After a rebuild
 
