@@ -66,7 +66,8 @@ Super = the Windows key.
 | `Super+Tab` | Rofi window switcher |
 | `Super+f` | Firefox |
 | `Super+Shift+Enter` | swap focused window into master |
-| `Super+Space` | next layout (Tall → Wide → Full) |
+| `Super+Space` | next layout (Tall → Wide → Full → Main → Columns → Grid → Centre) |
+| `Super+Shift+Space` | back to Tall |
 | `Super+j` / `k`, `Super+Shift+j` / `k` | focus / move windows |
 | `Super+h` / `l` | shrink / grow master |
 | `Super+1..9`, `Super+Shift+1..9` | go to / send to workspace |
@@ -74,6 +75,22 @@ Super = the Windows key.
 | `Super+Shift+c` | close window |
 | `Super+q` | restart xmonad into the latest build (after `nixos-rebuild switch`) |
 | `Super+Shift+q` | log out |
+
+## Layouts
+
+The bar shows the current layout's name. Each workspace remembers its own.
+
+| Layout | Arrangement |
+|---|---|
+| Tall | two halves; with three or more windows, one on the left and the rest stacked on the right |
+| Wide | the same turned on its side: one on top, the rest side by side below |
+| Full | one window at a time, filling the screen |
+| Main | two thirds for the main window, the rest stacked in a narrow column |
+| Columns | equal columns, three at most; further windows stack in the last one |
+| Grid | an even grid, 2×2 with four windows |
+| Centre | the main window in the middle half, the others in a quarter on each side (two halves until there are three windows) |
+
+`Super+h` / `Super+l` resize the main window in Tall, Wide, Main and Centre.
 
 ## Bar
 

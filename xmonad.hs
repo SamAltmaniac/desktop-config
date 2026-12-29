@@ -8,9 +8,12 @@ import XMonad.Hooks.EwmhDesktops (ewmh, ewmhFullscreen)
 import XMonad.Hooks.ManageHelpers (doCenterFloat, isDialog)
 import XMonad.Hooks.StatusBar (defToggleStrutsKey, statusBarProp, withEasySB)
 import XMonad.Hooks.StatusBar.PP
+import XMonad.Layout.Grid (Grid (Grid))
+import XMonad.Layout.MultiColumns (multiCol)
 import XMonad.Layout.NoBorders (smartBorders)
 import XMonad.Layout.Renamed (Rename (Replace), renamed)
 import XMonad.Layout.Spacing (spacingWithEdge)
+import XMonad.Layout.ThreeColumns (ThreeCol (ThreeColMid))
 import qualified XMonad.StackSet as W
 import XMonad.Util.EZConfig (additionalKeysP)
 import XMonad.Util.SpawnOnce (spawnOnce)
@@ -57,6 +60,7 @@ myConfig =
 
 -- Added on top of the xmonad defaults:
 --   Super+j/k focus, Super+Shift+j/k swap, Super+Space next layout,
+--   Super+Shift+Space back to the first layout (Tall),
 --   Super+h/l resize master, Super+t re-tile a floating window,
 --   Super+1..9 workspace, Super+Shift+1..9 move window there,
 --   Super+Shift+c close window, Super+Shift+q quit, Super+b toggle the bar.
@@ -87,10 +91,26 @@ myKeys =
     ("M-S-m", spawn "autorandr --change --force")
   ]
 
-myLayout = smartBorders (tiled ||| wide ||| Full)
+-- Super+Space goes through these in order. Between them they cover the
+-- Windows 11 snap layouts: Tall is both "two halves" (two windows) and "one
+-- left, two stacked right" (three windows).
+myLayout =
+  smartBorders (tall ||| wide ||| Full ||| mainSide ||| columns ||| grid ||| centre)
  where
-  tiled = renamed [Replace "Tall"] $ spacingWithEdge 6 $ Tall 1 (3 / 100) (1 / 2)
-  wide = renamed [Replace "Wide"] $ spacingWithEdge 6 $ Mirror (Tall 1 (3 / 100) (1 / 2))
+  tall = named "Tall" $ Tall 1 step (1 / 2)
+  wide = named "Wide" $ Mirror (Tall 1 step (1 / 2))
+  -- Two thirds for the main window, the rest stacked in a narrow column.
+  mainSide = named "Main" $ Tall 1 step (2 / 3)
+  -- Equal columns, three at most; further windows stack in the last one.
+  -- (0 = no limit on that column; a negative size = equal widths.)
+  columns = named "Columns" $ multiCol [1, 1, 0] 1 step (-0.5)
+  -- 2x2 with four windows.
+  grid = named "Grid" Grid
+  -- Main window in the middle half, the others in a quarter on each side.
+  centre = named "Centre" $ ThreeColMid 1 step (1 / 2)
+
+  named n = renamed [Replace n] . spacingWithEdge 6
+  step = 3 / 100
 
 myManageHook :: ManageHook
 myManageHook =
