@@ -1,24 +1,24 @@
-# The shared desktop for llama and the laptop: XMonad + Xmobar + Rofi +
-# Ghostty + Firefox, Zathura, Emacs, Neovim, Zed, Yazi, fish shell.
-# LaserWave colours, Iosevka. Dotfiles are linked into the user's ~/.config
-# from the Nix store, so the repo is the source of truth. Edit them here,
-# not in ~/.config.
+# XMonad + Xmobar + Rofi + Ghostty + Firefox, Zathura, Emacs, Neovim, Zed,
+# Yazi, fish shell. LaserWave colours, Iosevka. A NixOS module: import it and
+# set `desktop.user`; the other options are declared below.
+# Dotfiles are linked into the user's ~/.config from the Nix store, so this
+# repo is the source of truth. Edit them here, not in ~/.config.
 #
 # Each Xmobar section only appears on a host that has the thing it shows:
-#   llm      settings.llm (llama-server on this host), or
-#            settings.desktop.remoteLlm (another host's llama-server)
-#   link     settings.sataDrives non-empty (llama's chipset link + RAID dots)
+#   llm      desktop.llm.port (llama-server on this host), or
+#            desktop.remoteLlm (another host's llama-server)
+#   link     desktop.sataDrives non-empty (B350 chipset link + RAID dots)
 #   gpu      the NVIDIA driver is in use
-#   battery, wifi, vol, bright   settings.desktop.laptop = true
+#   weather  desktop.weather
+#   battery, wifi, vol, bright   desktop.laptop = true
 #   temp and the ⏻ power menu    every host
-# settings.desktop.dpi scales the bar and X (96 = no scaling).
-{ config, lib, pkgs, settings, ... }:
+{ config, lib, pkgs, ... }:
 let
-  user = settings.user.name;
+  desk = config.desktop;
+  user = desk.user;
   home = "/home/${user}";
-  desk = settings.desktop or { };
-  laptop = desk.laptop or false;
-  dpi = desk.dpi or 96;
+  laptop = desk.laptop;
+  dpi = desk.dpi;
 
   nvidia = builtins.elem "nvidia" config.services.xserver.videoDrivers;
   nvidiaSmi = "${config.hardware.nvidia.package.bin}/bin/nvidia-smi";
@@ -59,8 +59,8 @@ let
   '';
 
   # "● llm :8080": green while llama-server runs, grey when stopped. The port
-  # comes from settings.llm.port, the same value llama-server is started with.
-  localLlm = settings ? llm;
+  # comes from desktop.llm.port.
+  localLlm = desk.llm.port != null;
   llmStatus = pkgs.writeShellScript "xmobar-llm" ''
     dot() {
       if ${pkgs.systemd}/bin/systemctl is-active --quiet "$1"; then
@@ -69,13 +69,13 @@ let
         printf '<fc=#91889b>○ %s</fc>' "$2"
       fi
     }
-    dot llama-server.service "llm :${toString settings.llm.port}"
+    dot llama-server.service "llm :${toString desk.llm.port}"
   '';
 
   # On a host without its own llama-server: "● llama" while another host's
   # llama-server answers /health (which needs no API key), grey if it
   # doesn't (asleep, off the tailnet, or the model still loading).
-  remoteLlm = desk.remoteLlm or null;
+  remoteLlm = desk.remoteLlm;
   remoteLlmStatus = pkgs.writeShellScript "xmobar-remote-llm" ''
     if ${pkgs.curl}/bin/curl -fsS -m 2 -o /dev/null ${lib.escapeShellArg "${remoteLlm.url}/health"}; then
       printf '<fc=#74dfc4>● %s</fc>' ${lib.escapeShellArg remoteLlm.name}
@@ -148,7 +148,7 @@ let
   # CMOS clear or flash quietly undoes, which drops the RAID from ~2.2 GB/s
   # to ~830 MB/s. Red unless the link is 8 GT/s.
   #
-  # Then one dot per drive in settings.sataDrives, always in that order
+  # Then one dot per drive in desktop.sataDrives, always in that order
   # (840 850 860 870 by default), whatever sdX names the drives got this boot:
   #   mint ●  linked at 6.0 Gbps and an in-sync member of an md array
   #   red ●   there, but on a slower link (the 840 has dropped to 3.0/1.5
@@ -157,7 +157,7 @@ let
   # Any drive that isn't mint is also named after the dots with the reason,
   # e.g. "sata ● ○ ● ●  850 off". Plain sysfs and /dev/disk/by-id, no root.
   chipsetLink = "0000:00:01.1";
-  sataDrives = settings.sataDrives or [ ];
+  sataDrives = desk.sataDrives;
   showLink = sataDrives != [ ];
   linkStatus = pkgs.writeShellScript "xmobar-link" ''
     red='#ff3e7b' ok='#74dfc4' label='#91889b'
@@ -220,9 +220,9 @@ let
 
   # Canberra weather from the Bureau of Meteorology, e.g.
   # "󰖕 21° 12/27 󰖗 0.4mm 30%  ⚠ Severe Thunderstorm". Which station, forecast
-  # area and feeds come from settings.weather; see xmobar-weather.py for what
+  # area and feeds come from desktop.weather; see xmobar-weather.py for what
   # each part means and how gently it polls. Click it to open BOM's page.
-  weather = settings.weather or null;
+  weather = desk.weather;
   weatherStatus = pkgs.writeShellScript "xmobar-weather" ''
     exec ${pkgs.python3}/bin/python3 -I ${./xmobar-weather.py} \
       ${lib.escapeShellArgs [
@@ -284,93 +284,153 @@ let
   '';
 in
 {
-  services.xserver = {
-    enable = true;
-    windowManager.xmonad = {
-      enable = true;
-      enableContribAndExtras = true;
-      config = builtins.readFile ./xmonad.hs;
+  options.desktop =
+    let
+      inherit (lib) mkOption types;
+      str = description: mkOption { type = types.str; inherit description; };
+    in
+    {
+      user = str "The user whose login shell and ~/.config this manages.";
+      laptop = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Show battery, Wi-Fi, volume and brightness in Xmobar.";
+      };
+      dpi = mkOption {
+        type = types.ints.positive;
+        default = 96;
+        description = "Scales X and the bar; 96 = no scaling.";
+      };
+      llm.port = mkOption {
+        type = types.nullOr types.port;
+        default = null;
+        description = "Port of this host's llama-server, for the llm dot. null = none here.";
+      };
+      remoteLlm = mkOption {
+        type = types.nullOr (types.submodule {
+          options = {
+            name = str "Label beside the dot.";
+            url = str "Base URL; /health is polled.";
+          };
+        });
+        default = null;
+        description = "Another host's llama-server to show, if llm.port is null.";
+      };
+      sataDrives = mkOption {
+        type = types.listOf (types.submodule {
+          options = {
+            name = str "Short label, e.g. 840.";
+            id = str "Start of its /dev/disk/by-id name after \"ata-\".";
+          };
+        });
+        default = [ ];
+        description = "SATA drives shown as dots, in this order. Empty hides the storage section.";
+      };
+      weather = mkOption {
+        type = types.nullOr (types.submodule {
+          options = {
+            station = str "WMO number of the BOM observation station.";
+            forecastArea = str "BOM forecast area: AAC code or name.";
+            observations = str "BOM observations product, e.g. IDN60920.";
+            forecasts = str "BOM précis forecast product, e.g. IDN11060.";
+            warnings = str "BOM warnings feed, e.g. IDZ00061.warnings_act.";
+            url = str "Page opened by clicking the weather.";
+          };
+        });
+        default = null;
+        description = "Bureau of Meteorology weather in Xmobar. null hides it.";
+      };
     };
-    dpi = lib.mkIf (dpi != 96) dpi;
-    displayManager.sessionCommands = lib.mkIf (dpi != 96) ''
-      ${pkgs.xrdb}/bin/xrdb -merge <<'EOF'
-      Xft.dpi: ${toString dpi}
-      Xcursor.size: ${toString (24 * dpi / 96)}
-      EOF
-    '';
-  };
-  services.displayManager.defaultSession = "none+xmonad";
 
-  programs.firefox.enable = true;
+  config = {
+    services.xserver = {
+      enable = true;
+      windowManager.xmonad = {
+        enable = true;
+        enableContribAndExtras = true;
+        config = builtins.readFile ./xmonad.hs;
+      };
+      dpi = lib.mkIf (dpi != 96) dpi;
+      displayManager.sessionCommands = lib.mkIf (dpi != 96) ''
+        ${pkgs.xrdb}/bin/xrdb -merge <<'EOF'
+        Xft.dpi: ${toString dpi}
+        Xcursor.size: ${toString (24 * dpi / 96)}
+        EOF
+      '';
+    };
+    services.displayManager.defaultSession = "none+xmonad";
 
-  # Fish as the login shell (programs.fish adds it to /etc/shells).
-  programs.fish.enable = true;
-  users.users.${user}.shell = pkgs.fish;
+    programs.firefox.enable = true;
 
-  programs.neovim.enable = true;
+    # Fish as the login shell (programs.fish adds it to /etc/shells).
+    programs.fish.enable = true;
+    users.users.${user}.shell = pkgs.fish;
 
-  # Yazi terminal file manager. The nixpkgs wrapper already puts its preview
-  # helpers (poppler, ffmpeg, imagemagick, chafa, 7zz, fd, rg, fzf, zoxide) on
-  # its PATH; Ghostty shows image previews natively.
-  programs.yazi.enable = true;
-  # The NixOS module has no fish integration (that's Home Manager), so add the
-  # upstream `y` wrapper: quitting yazi with `q` leaves fish in yazi's last
-  # directory (`Q` quits without changing directory).
-  programs.fish.interactiveShellInit = ''
-    function y
-      set -l tmp (mktemp -t "yazi-cwd.XXXXXX")
-      command yazi $argv --cwd-file="$tmp"
-      if read -z cwd < "$tmp"; and [ "$cwd" != "$PWD" ]; and test -d "$cwd"
-        builtin cd -- "$cwd"
+    programs.neovim.enable = true;
+
+    # Yazi terminal file manager. The nixpkgs wrapper already puts its preview
+    # helpers (poppler, ffmpeg, imagemagick, chafa, 7zz, fd, rg, fzf, zoxide) on
+    # its PATH; Ghostty shows image previews natively.
+    programs.yazi.enable = true;
+    # The NixOS module has no fish integration (that's Home Manager), so add the
+    # upstream `y` wrapper: quitting yazi with `q` leaves fish in yazi's last
+    # directory (`Q` quits without changing directory).
+    programs.fish.interactiveShellInit = ''
+      function y
+        set -l tmp (mktemp -t "yazi-cwd.XXXXXX")
+        command yazi $argv --cwd-file="$tmp"
+        if read -z cwd < "$tmp"; and [ "$cwd" != "$PWD" ]; and test -d "$cwd"
+          builtin cd -- "$cwd"
+        end
+        command rm -f -- "$tmp"
       end
-      command rm -f -- "$tmp"
-    end
-  '';
+    '';
 
-  # PDFs open in Zathura by default (rofi/Firefox "open with").
-  xdg.mime.defaultApplications."application/pdf" = "org.pwmt.zathura.desktop";
+    # PDFs open in Zathura by default (rofi/Firefox "open with").
+    xdg.mime.defaultApplications."application/pdf" = "org.pwmt.zathura.desktop";
 
-  fonts.packages = [ pkgs.nerd-fonts.iosevka ];
-  fonts.fontconfig.defaultFonts.monospace = [ "Iosevka Nerd Font" ];
+    fonts.packages = [ pkgs.nerd-fonts.iosevka ];
+    fonts.fontconfig.defaultFonts.monospace = [ "Iosevka Nerd Font" ];
 
-  # Thunar file manager, with archive and volume plugins. gvfs gives it the
-  # Trash, USB drives and network shares; tumbler draws thumbnails.
-  programs.thunar = {
-    enable = true;
-    plugins = with pkgs; [ thunar-archive-plugin thunar-volman ];
+    # Thunar file manager, with archive and volume plugins. gvfs gives it the
+    # Trash, USB drives and network shares; tumbler draws thumbnails.
+    programs.thunar = {
+      enable = true;
+      plugins = with pkgs; [ thunar-archive-plugin thunar-volman ];
+    };
+    programs.xfconf.enable = true; # Thunar keeps its settings here
+    services.gvfs.enable = true;
+    services.tumbler.enable = true;
+
+    environment.systemPackages = with pkgs; [
+      powerMenu
+      brave
+      vlc
+      htop
+      file-roller # opens archives for Thunar's archive plugin
+      ghostty
+      rofi
+      xmobar
+      xsetroot
+      papirus-icon-theme
+
+      # Zathura with the MuPDF PDF backend (plus PostScript/DjVu/comics).
+      (zathura.override { useMupdf = true; })
+      emacs
+      zed-editor # command: zeditor
+    ];
+
+    # Link the dotfiles into the user's ~/.config on every boot / switch.
+    systemd.tmpfiles.rules = [
+      "d ${home}/.config 0755 ${user} users -"
+      "d ${home}/.config/ghostty 0755 ${user} users -"
+      "d ${home}/.config/rofi 0755 ${user} users -"
+      "d ${home}/.config/xmobar 0755 ${user} users -"
+      "d ${home}/.config/zathura 0755 ${user} users -"
+      "L+ ${home}/.config/zathura/zathurarc - - - - ${./zathurarc}"
+      "L+ ${home}/.config/ghostty/config - - - - ${./ghostty.conf}"
+      "L+ ${home}/.config/rofi/config.rasi - - - - ${./rofi.rasi}"
+      "L+ ${home}/.config/xmobar/xmobarrc - - - - ${xmobarrc}"
+    ];
   };
-  programs.xfconf.enable = true; # Thunar keeps its settings here
-  services.gvfs.enable = true;
-  services.tumbler.enable = true;
-
-  environment.systemPackages = with pkgs; [
-    powerMenu
-    brave
-    vlc
-    htop
-    file-roller # opens archives for Thunar's archive plugin
-    ghostty
-    rofi
-    xmobar
-    xsetroot
-    papirus-icon-theme
-
-    # Zathura with the MuPDF PDF backend (plus PostScript/DjVu/comics).
-    (zathura.override { useMupdf = true; })
-    emacs
-    zed-editor # command: zeditor
-  ];
-
-  # Link the dotfiles into the user's ~/.config on every boot / switch.
-  systemd.tmpfiles.rules = [
-    "d ${home}/.config 0755 ${user} users -"
-    "d ${home}/.config/ghostty 0755 ${user} users -"
-    "d ${home}/.config/rofi 0755 ${user} users -"
-    "d ${home}/.config/xmobar 0755 ${user} users -"
-    "d ${home}/.config/zathura 0755 ${user} users -"
-    "L+ ${home}/.config/zathura/zathurarc - - - - ${./zathurarc}"
-    "L+ ${home}/.config/ghostty/config - - - - ${./ghostty.conf}"
-    "L+ ${home}/.config/rofi/config.rasi - - - - ${./rofi.rasi}"
-    "L+ ${home}/.config/xmobar/xmobarrc - - - - ${xmobarrc}"
-  ];
 }
