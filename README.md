@@ -2,7 +2,7 @@
 
 An XMonad desktop for NixOS, in the [LaserWave](https://github.com/Jaredk3nt/laserwave) colour scheme with Iosevka Nerd Font: Xmobar, Rofi, Ghostty, Firefox, Brave, Thunar, VLC, Zathura (MuPDF PDF backend, the default PDF viewer), Emacs, Neovim, Zed (command `zeditor`), the Yazi file manager (run `y` in fish; it leaves you in the directory you quit in), and fish as the login shell. It also installs coding-agent CLIs (goose and crush).
 
-It is imported as one NixOS module. [llama-box](https://github.com/SamAltmaniac/llama-box) uses it for `llama` and the laptop; its history up to the split is kept here.
+It is imported as one NixOS module. [llama-box](https://github.com/SamAltmaniac/llama-box) uses it for `llama`; the laptop is built from here (see [Machines](#machines)). Its history up to the split is kept here.
 
 ## Use it
 
@@ -28,6 +28,16 @@ desktop.user = "eric";
 
 The GPU section appears by itself where the NVIDIA driver is in use. In llama-box these values come from its `settings.nix` files.
 
+## Machines
+
+Machines built straight from this repo:
+
+| Host | Machine | Build |
+|---|---|---|
+| `laptop` | Dell Precision 5680, RTX 2000 Ada 8 GB ([setup](hosts/laptop/README.md)) | `sudo nixos-rebuild switch --flake .#laptop` |
+
+`llama` stays in llama-box, with its model servers.
+
 ## Change it
 
 Edit, commit and push here, then in the llama-box checkout:
@@ -50,6 +60,7 @@ sudo nixos-rebuild test --flake .#llama --override-input desktop-config path:$HO
 | `xmonad.hs` | window manager; NixOS compiles it at build time, so there's no `~/.xmonad` |
 | `default.nix` | the options, packages, fonts, the generated Xmobar config and its status scripts, and the links into `~/.config` |
 | `agents.nix` | the coding-agent CLIs and numtide's binary cache |
+| `hosts/laptop/` | the Precision 5680: hardware, network, power, and its `settings.nix` |
 | `xmobar-weather.py` | the weather section |
 | `ghostty.conf` | terminal (`~/.config/ghostty/config`) |
 | `rofi.rasi` | launcher (`~/.config/rofi/config.rasi`) |
