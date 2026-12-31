@@ -13,6 +13,8 @@ in
     default = [
       "goose-cli" # Block's goose agent (command: goose)
       "crush" # Charm's terminal coding agent
+      "antigravity-cli" # Google Antigravity (command: agy)
+      "grok" # xAI's Grok Build; also installs `agent` and `cursor-agent`
     ];
     description = "Coding-agent CLIs to install, by package name in numtide's llm-agents.nix.";
   };
