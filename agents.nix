@@ -6,16 +6,6 @@ llm-agents:
 { config, lib, pkgs, ... }:
 let
   agentPkgs = llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
-  agents = config.desktop.agents;
-
-  # numtide's opencode2 installs its command as `opencode2`; give it upstream's
-  # name too. The same package backs llama's OpenCode server (llama-box
-  # modules/opencode.nix), so the two agree there. Don't list numtide's
-  # `opencode` package instead: llama-box refuses it.
-  opencodeCmd = pkgs.runCommand "opencode-command" { } ''
-    mkdir -p $out/bin
-    ln -s ${lib.getExe agentPkgs.opencode2} $out/bin/opencode
-  '';
 in
 {
   options.desktop.agents = lib.mkOption {
@@ -26,14 +16,14 @@ in
       "antigravity-cli" # Google Antigravity (command: agy)
       "grok" # xAI's Grok Build; also installs `agent` and `cursor-agent`
       "claude-code" # Anthropic's Claude Code (command: claude)
-      "opencode2" # OpenCode 2 (command: opencode)
+      "opencode2" # OpenCode 2 (command: opencode2). Not "opencode": llama-box refuses it
+      "mistral-vibe" # Mistral Vibe (command: vibe)
     ];
     description = "Coding-agent CLIs to install, by package name in numtide's llm-agents.nix.";
   };
 
   config = {
-    environment.systemPackages = map (name: agentPkgs.${name}) agents
-      ++ lib.optional (builtins.elem "opencode2" agents) opencodeCmd;
+    environment.systemPackages = map (name: agentPkgs.${name}) config.desktop.agents;
 
     # Numtide's CI builds every package daily and pushes it here, so nothing
     # compiles on this machine. Only hits because flake.nix does NOT make
