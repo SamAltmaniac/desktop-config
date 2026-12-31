@@ -1,6 +1,6 @@
 # desktop-config
 
-An XMonad desktop for NixOS, in the [LaserWave](https://github.com/Jaredk3nt/laserwave) colour scheme with Iosevka Nerd Font: Xmobar, Rofi, Ghostty, Firefox, Brave, Thunar, VLC, Zathura (MuPDF PDF backend, the default PDF viewer), Emacs, Neovim, Zed (command `zeditor`), the Yazi file manager (run `y` in fish; it leaves you in the directory you quit in), and fish as the login shell. It also installs coding-agent CLIs (goose, crush, Antigravity and Grok).
+An XMonad desktop for NixOS, in the [LaserWave](https://github.com/Jaredk3nt/laserwave) colour scheme with Iosevka Nerd Font: Xmobar, Rofi, Ghostty, Firefox, Brave, Thunar, VLC, Zathura (MuPDF PDF backend, the default PDF viewer), Emacs, Neovim, Zed (command `zeditor`), the Yazi file manager (run `y` in fish; it leaves you in the directory you quit in), and fish as the login shell. It also installs coding-agent CLIs (goose, crush, Antigravity, Grok and Claude Code).
 
 It is imported as one NixOS module. [llama-box](https://github.com/SamAltmaniac/llama-box) uses it for `llama`; the laptop is built from here (see [Machines](#machines)). Its history up to the split is kept here.
 
@@ -24,7 +24,7 @@ desktop.user = "eric";
 | `desktop.remoteLlm` | `null` | `{ name, url }` of another host's llama-server to show instead |
 | `desktop.sataDrives` | `[ ]` | `{ name, id }` per drive, for the storage section |
 | `desktop.weather` | `null` | Bureau of Meteorology station, area and feeds |
-| `desktop.agents` | `[ "goose-cli" "crush" "antigravity-cli" "grok" ]` | coding-agent CLIs to install, see [Coding agents](#coding-agents) |
+| `desktop.agents` | `[ "goose-cli" "crush" "antigravity-cli" "grok" "claude-code" ]` | coding-agent CLIs to install, see [Coding agents](#coding-agents) |
 
 The GPU section appears by itself where the NVIDIA driver is in use. In llama-box these values come from its `settings.nix` files.
 
@@ -98,7 +98,7 @@ Weather reads like `󰖕 21° 12/27 󰖗 0.4mm 30%  ⚠ Severe Thunderstorm +1`:
 
 ## Coding agents
 
-`desktop.agents` lists the agent CLIs to install from [numtide/llm-agents.nix](https://numtide.github.io/llm-agents.nix/), by the package names on that page. The default is `goose-cli` (command `goose`), `crush`, `antigravity-cli` (command `agy`) and `grok` (Grok Build, which also installs `agent` and `cursor-agent`). To add one everywhere, add its name to the default in `agents.nix`; setting `desktop.agents` on a host replaces the list there.
+`desktop.agents` lists the agent CLIs to install from [numtide/llm-agents.nix](https://numtide.github.io/llm-agents.nix/), by the package names on that page. The default is `goose-cli` (command `goose`), `crush`, `antigravity-cli` (command `agy`), `grok` (Grok Build, which also installs `agent` and `cursor-agent`) and `claude-code` (command `claude`). To add one everywhere, add its name to the default in `agents.nix`; setting `desktop.agents` on a host replaces the list there.
 
 They come prebuilt from numtide's binary cache, which `agents.nix` adds to `nix.settings`. That only takes effect after a switch, so on a machine that has never used the cache, pass it by hand the first time, or goose (Rust) compiles locally:
 
