@@ -8,10 +8,22 @@
   # imports it.
   inputs.llm-agents.url = "github:numtide/llm-agents.nix";
 
-  outputs = { llm-agents, ... }: {
+  # Only for the hosts below. A flake that just uses the module (llama-box)
+  # never fetches it.
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+
+  outputs = { self, nixpkgs, llm-agents, ... }: {
     nixosModules.default.imports = [
       ./default.nix
       (import ./agents.nix llm-agents)
     ];
+
+    # Dell Precision 5680; see hosts/laptop/README.md.
+    nixosConfigurations.laptop =
+      let settings = import ./hosts/laptop/settings.nix;
+      in nixpkgs.lib.nixosSystem {
+        specialArgs = { inherit settings; };
+        modules = [ self.nixosModules.default ./hosts/laptop ];
+      };
   };
 }
