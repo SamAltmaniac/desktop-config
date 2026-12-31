@@ -13,6 +13,11 @@ in
     default = [
       "goose-cli" # Block's goose agent (command: goose)
       "crush" # Charm's terminal coding agent
+      "antigravity-cli" # Google Antigravity (command: agy)
+      "grok" # xAI's Grok Build; also installs `agent` and `cursor-agent`
+      "claude-code" # Anthropic's Claude Code (command: claude)
+      "opencode2" # OpenCode 2 (command: opencode2). Not "opencode": llama-box refuses it
+      "mistral-vibe" # Mistral Vibe (command: vibe)
     ];
     description = "Coding-agent CLIs to install, by package name in numtide's llm-agents.nix.";
   };
